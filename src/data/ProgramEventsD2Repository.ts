@@ -10,6 +10,7 @@ import { getId, Id } from "domain/entities/Base";
 import { Result } from "domain/entities/Result";
 import { getInChunks } from "./dhis2-utils";
 import { promiseMap } from "./dhis2-utils";
+import { getTrackerUidsParams } from "./tracker-uids-params";
 
 const eventFields = {
     createdAt: true,
@@ -64,8 +65,8 @@ export class ProgramEventsD2Repository implements ProgramEventsRepository {
                     const postEvents = eventIds.map((eventId): EventToPost => {
                         const existingD2Event = res.instances.find(d2Event => d2Event.event === eventId);
                         const event = eventsById[eventId];
-                        if (!event) {
-                            throw Error("Cannot find event");
+                        if (!event || !existingD2Event) {
+                            throw Error(`Cannot find event: ${eventId}`);
                         }
                         return {
                             ...existingD2Event,
@@ -94,15 +95,14 @@ export class ProgramEventsD2Repository implements ProgramEventsRepository {
                     return [responses];
                 })
                 .catch(err => {
-                    const message = `Error getting events: ${eventIds.join(",")}`;
+                    const message = `Error saving events: ${eventIds.join(",")}`;
                     console.error(err);
                     return [{ type: "error", message }];
                 });
         });
 
         if (resultsList.length > 0) {
-            const type =
-                resultsList.filter(result => result.type === "success").length > 0 ? "success" : "error";
+            const type = resultsList.every(result => result.type === "success") ? "success" : "error";
             const message = resultsList.map(result => result.message).join("");
             return {
                 type,
@@ -117,6 +117,9 @@ export class ProgramEventsD2Repository implements ProgramEventsRepository {
 
     private async getD2Events(options: GetOptions): Promise<Event[]> {
         const allEvents: Event[] = [];
+        const eventsIdsParams = options.eventsIds
+            ? await getTrackerUidsParams(this.api, "event", options.eventsIds)
+            : {};
 
         const products = cartesianProduct(
             options.orgUnitsIds,
@@ -140,7 +143,7 @@ export class ProgramEventsD2Repository implements ProgramEventsRepository {
                     page: page,
                     pageSize: 1_000,
                     fields: eventFields,
-                    event: options.eventsIds?.join(";"),
+                    ...eventsIdsParams,
                 };
                 logger.debug(`Get API events: ${JSON.stringify(getEventsOptions)}`);
                 const res = await this.api.tracker.events.get(getEventsOptions).getData();
@@ -155,10 +158,12 @@ export class ProgramEventsD2Repository implements ProgramEventsRepository {
         return allEvents;
     }
 
-    private getEvents(eventIds: Id[]) {
+    private async getEvents(eventIds: Id[]) {
+        const eventsIdsParams = await getTrackerUidsParams(this.api, "event", eventIds);
+
         return this.api.tracker.events
             .get({
-                event: eventIds.join(";"),
+                ...eventsIdsParams,
                 fields: { $all: true },
                 totalPages: true,
                 pageSize: eventIds.length,

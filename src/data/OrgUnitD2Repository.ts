@@ -44,6 +44,17 @@ export class OrgUnitD2Repository implements OrgUnitRepository {
         return toDomain(rootOrgUnit);
     }
 
+    async getByIds(ids: Id[]): Promise<OrgUnit[]> {
+        const orgUnits = await promiseMap(_.chunk(ids, 50), async chunkIds => {
+            const { objects } = await this.api.models.organisationUnits
+                .get({ fields: orgUnitFields, filter: { id: { in: chunkIds } }, paging: false })
+                .getData();
+            return objects;
+        });
+
+        return _(orgUnits).flatten().map(toDomain).value();
+    }
+
     async getByIdentifiables(values: Identifiable[]): Promise<OrgUnit[]> {
         const orgUnits = await promiseMap(_.chunk(values, 50), async chunkValues => {
             const { objects } = await this.api.models.organisationUnits

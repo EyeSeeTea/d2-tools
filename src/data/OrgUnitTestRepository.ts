@@ -11,6 +11,10 @@ export class OrgUnitTestRepository implements OrgUnitRepository {
 
     constructor(private orgUnits: OrgUnit[]) {}
 
+    async getByIds(ids: Id[]): Promise<OrgUnit[]> {
+        return this.orgUnits.filter(orgUnit => ids.includes(orgUnit.id));
+    }
+
     async getByIdentifiables(_ids: Identifiable[]): Promise<OrgUnit[]> {
         return this.orgUnits;
     }

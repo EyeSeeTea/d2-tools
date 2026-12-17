@@ -11,6 +11,7 @@ import {
     TrackerPostRequest,
 } from "types/d2-api";
 import log from "utils/log";
+import { getTrackerUidsParams } from "./tracker-uids-params";
 
 export class D2Tracker {
     constructor(private api: D2Api) {}
@@ -74,14 +75,17 @@ export class D2Tracker {
         options: {
             programIds: string[];
             orgUnitIds: string[] | undefined;
-            trackedEntity?: string | undefined;
+            trackedEntityIds?: string[];
             children?: boolean;
         }
     ): Promise<Array<Mapping[Key][number]>> {
         type Output = Array<Mapping[Key][number]>;
 
         const output: Output = [];
-        const { programIds, orgUnitIds, trackedEntity } = options;
+        const { programIds, orgUnitIds, trackedEntityIds } = options;
+        const trackedEntityParams = trackedEntityIds
+            ? await getTrackerUidsParams(this.api, "trackedEntity", trackedEntityIds)
+            : {};
 
         for (const programId of programIds) {
             let page = 1;
@@ -100,7 +104,7 @@ export class D2Tracker {
                     orgUnit: orgUnitIds?.join(";"),
                     fields: { $all: true } as const,
                     program: programId,
-                    trackedEntity,
+                    ...trackedEntityParams,
                 };
 
                 const { tracker } = this.api;

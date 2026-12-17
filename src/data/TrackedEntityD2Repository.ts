@@ -74,7 +74,7 @@ export class TrackedEntityD2Repository implements TrackedEntityRepository {
             const trackedEntities = await this.d2Tracker.getFromTracker("trackedEntities", {
                 orgUnitIds: undefined,
                 programIds: programsIds,
-                trackedEntity: teiIds.join(";"),
+                trackedEntityIds: teiIds,
             });
 
             const teisToSave = trackedEntities.map(tei => {
