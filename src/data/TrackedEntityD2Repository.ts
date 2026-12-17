@@ -90,6 +90,8 @@ export class TrackedEntityD2Repository implements TrackedEntityRepository {
                     orgUnit: tei.orgUnit,
                     trackedEntityType: tei.trackedEntityType,
                     attributes,
+                    // The enrollments also contain the (old) attributes, which would override the new values
+                    enrollments: [],
                 };
             });
 
