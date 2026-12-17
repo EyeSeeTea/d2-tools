@@ -14,6 +14,7 @@ import logger from "utils/log";
 import { UpdateEventDataValueUseCase } from "domain/usecases/UpdateEventDataValueUseCase";
 import { EventExportSpreadsheetRepository } from "data/EventExportSpreadsheetRepository";
 import { DetectExternalOrgUnitUseCase } from "domain/usecases/ProcessEventsOutsideEnrollmentOrgUnitUseCase";
+import { OrgUnitD2Repository } from "data/OrgUnitD2Repository";
 import { ProgramsD2Repository } from "data/ProgramsD2Repository";
 import { RecodeBooleanDataValuesInEventsUseCase } from "domain/usecases/RecodeBooleanDataValuesInEventsUseCase";
 import { NotificationsEmailRepository } from "data/NotificationsEmailRepository";
@@ -67,6 +68,7 @@ const detectEventsOutsideOrgUnitEnrollmentCmd = command({
             programsRepository,
             trackedEntitiesRepository,
             eventsRepository,
+            new OrgUnitD2Repository(api),
             notificationRepository
         ).execute({ ...args, notification: notification });
     },
