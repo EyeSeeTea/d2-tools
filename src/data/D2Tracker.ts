@@ -14,6 +14,8 @@ import log from "utils/log";
 import { getTrackerUidsParams } from "./tracker-uids-params";
 
 export class D2Tracker {
+    static readonly postChunkSize = 100;
+
     constructor(private api: D2Api) {}
 
     async postTracker<Key extends TrackerDataKey>(
@@ -23,7 +25,7 @@ export class D2Tracker {
         const total = objects.length;
         log.info(`Import data: ${key} - Total: ${total}`);
         let page = 1;
-        const chunkSize = 100;
+        const chunkSize = D2Tracker.postChunkSize;
         const result = [];
 
         for (const objectsGroup of _.chunk(objects, chunkSize)) {

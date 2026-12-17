@@ -96,17 +96,21 @@ export class TrackedEntityD2Repository implements TrackedEntityRepository {
             });
 
             const response = await this.d2Tracker.postTracker("trackedEntities", teisToSave);
+            const teisByResponse = _.chunk(teisToSave, D2Tracker.postChunkSize);
 
             return _(response)
-                .map(item => {
+                .map((item, index) => {
+                    const isError = item.status === "ERROR";
+                    const teisInResponse = teisByResponse[index] ?? [];
+
                     return new Stats({
                         created: item.stats.created,
                         updated: item.stats.updated,
                         ignored: item.stats.ignored,
                         deleted: item.stats.deleted,
                         total: item.stats.total,
-                        recordsSkipped: [],
-                        errorMessage: "",
+                        recordsSkipped: isError ? teisInResponse.map(tei => tei.trackedEntity) : [],
+                        errorMessage: isError ? item.status : "",
                     });
                 })
                 .value();
