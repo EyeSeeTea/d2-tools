@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import _ from "lodash";
 import { SocksProxyAgent } from "socks-proxy-agent";
+import { HttpClientRepository } from "@eyeseetea/d2-api/repositories/HttpClientRepository";
 import { D2Api } from "types/d2-api";
 import { isElementOfUnion } from "utils/ts-utils";
 
@@ -12,9 +13,31 @@ export function getD2Api(url: string): D2Api {
 }
 
 function buildD2Api(options: { baseUrl: string; auth: Auth }): D2Api {
+    const { baseUrl, auth } = options;
     const socksProxyUrl = process.env.ALL_PROXY;
     const agent = socksProxyUrl ? new SocksProxyAgent(socksProxyUrl) : undefined;
-    return new D2Api({ ...options, backend: "fetch", agent: agent });
+
+    if (auth.type === "personalToken") {
+        // d2-api 1.18 only supports basic auth (PAT support is in >= 1.20): add the header ourselves
+        const api = new D2Api({ baseUrl: baseUrl, backend: "fetch", agent: agent });
+        const headers = { Authorization: `ApiToken ${auth.token}` };
+        api.baseConnection = withHeaders(api.baseConnection, headers);
+        api.apiConnection = withHeaders(api.apiConnection, headers);
+        return api;
+    } else {
+        const { username, password } = auth;
+        return new D2Api({ baseUrl: baseUrl, auth: { username, password }, backend: "fetch", agent: agent });
+    }
+}
+
+function withHeaders(
+    connection: HttpClientRepository,
+    headers: Record<string, string>
+): HttpClientRepository {
+    return {
+        request: options => connection.request({ ...options, headers: { ...headers, ...options.headers } }),
+        getMockAdapter: () => connection.getMockAdapter(),
+    };
 }
 
 function getApiOptionsFromUrl(url: string): { baseUrl: string; auth: Auth } {
@@ -23,7 +46,8 @@ function getApiOptionsFromUrl(url: string): { baseUrl: string; auth: Auth } {
     const auth = { username: decode(urlObj.username), password: decode(urlObj.password) };
     return { baseUrl: urlObj.origin + urlObj.pathname, auth };
 }
-type Auth = { username: string; password: string };
+// Same shape as d2-api >= 1.20
+type Auth = { type?: "basic"; username: string; password: string } | { type: "personalToken"; token: string };
 
 interface D2ApiArgs {
     url: string;
@@ -55,7 +79,7 @@ export function getApiUrlOptions() {
         auth: option({
             type: optional(AuthString),
             long: "auth",
-            description: "USERNAME:PASSWORD",
+            description: "USERNAME:PASSWORD or Personal Access Token (d2p_..., d2pat_...)",
         }),
     };
 }
@@ -128,8 +152,12 @@ export const IdsSeparatedByCommas: Type<string, string[]> = {
     },
 };
 
+// d2pat_ up to 2.40, d2p_ from 2.41
+const patPrefixes = ["d2pat_", "d2p_"];
+
 export const AuthString: Type<string, Auth> = {
     async from(str) {
+        if (patPrefixes.some(prefix => str.startsWith(prefix))) return { type: "personalToken", token: str };
         const [username, password] = str.split(":");
         if (!username || !password) throw new Error(`Invalid pair: ${str} (expected USERNAME:PASSWORD)`);
         return { username, password };
